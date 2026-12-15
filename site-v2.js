@@ -15,8 +15,17 @@ document.addEventListener('click', function(e) {
   var tel = e.target.closest('a[href^="tel:"]');
   if (tel) { gtag('event', 'phone_click', {'link_url': tel.href, 'page_location': location.href}); }
 });
+// Booking form: record the enquiry in Google Analytics before the page moves on to Formspree.
+// The form waits (up to 1.2 seconds) for Analytics to confirm, then sends as normal, so no enquiry is ever lost.
 document.addEventListener('submit', function(e) {
-  gtag('event', 'booking_request', {'form_destination': e.target.action || '', 'page_location': location.href, 'transport_type': 'beacon'});
+  var f = e.target;
+  if (!f || f.dataset.sent === '1' || !/formspree\.io/.test(f.action || '')) return;
+  e.preventDefault();
+  f.dataset.sent = '1';
+  var go = function(){ if (go.done) return; go.done = true; HTMLFormElement.prototype.submit.call(f); };
+  gtag('event', 'booking_request', {'form_destination': f.action || '', 'page_location': location.href, 'page_path': location.pathname, 'transport_type': 'beacon', 'event_callback': go});
+  gtag('event', 'form_submit', {'form_destination': f.action || '', 'page_path': location.pathname, 'transport_type': 'beacon'});
+  setTimeout(go, 1200);
 });
 
 // GA4: count when someone starts filling in a booking form (form_start), alongside booking_request on submit
